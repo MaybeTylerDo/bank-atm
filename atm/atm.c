@@ -28,7 +28,9 @@ ATM* atm_create()
     bind(atm->sockfd,(struct sockaddr *)&atm->atm_addr,sizeof(atm->atm_addr));
 
     // Set up the protocol state
+    // Should reflect additions in the protocol state in atm.h
     // TODO set up more, as needed
+    atm->logged_in = false;
 
     return atm;
 }
@@ -58,7 +60,59 @@ ssize_t atm_recv(ATM *atm, char *data, size_t max_data_len)
 void atm_process_command(ATM *atm, char *command)
 {
     // TODO: Implement the ATM's side of the ATM-bank protocol
+    // 
+    char cmd[64];
+    if (sscanf(command, "%63s", cmd) != 1){ // Checking if command is empty and avoids buffer overflow
+        printf("Invalid Command\n");
+        return;
+    }
 
+    // Begin if statements for commands
+    
+    if (strcmp(cmd, "begin-session") == 0) {
+        char user[256];
+        // gets user
+        // read from user.card (created in bank)
+        
+        // prompt for PIN
+        // If pin is correct, print "Authorized" and allow for other 3 commands
+
+        if (atm->logged_in) {
+            printf("A user is already logged in\n");
+        }
+        else if (sscanf(command, "%*s %250s", user) != 1) {
+            printf("Usage: begin-session <user-name>\n");
+        }
+        else {
+            // Checks for valid username
+            if (valid_user(user) == 0){
+                printf("No user\n");
+                return;
+            }
+            // open <user>.card
+            // prompt for PIN
+            // send AUTH to bank
+        }
+
+    }   
+    else if (strcmp(cmd, "withdraw") == 0) {
+        if (atm->logged_in) {
+        
+        }
+    }
+    else if (strcmp(cmd, "balance") == 0) {
+        if (atm->logged_in) {
+        
+        }
+    }
+    else if (strcmp(cmd, "end-session") == 0) {
+        if (atm->logged_in) {
+        
+        }
+    }
+    else {
+        // Error 
+    }
 	/*
 	 * The following is a toy example that simply sends the
 	 * user's command to the bank, receives a message from the
@@ -74,4 +128,22 @@ void atm_process_command(ATM *atm, char *command)
     recvline[n]=0;
     fputs(recvline,stdout);
 	*/
+}
+
+/*
+*  `<user-name>`: a name that can consist only of upper and lower
+          case characters (`[a-zA-Z]+`). (Valid user names are at most 250
+          characters.)
+*/
+int valid_user(char *user) {
+    int len = strlen(user);
+    if (len == 0 || len > 250){
+        return 0;
+    }
+    for (int i = 0; i < len; i++) {
+        if (!((user[i] >= 'a' && user[i] <= 'z') || (user[i] >= 'A' && user[i] <= 'Z'))){
+            return 0;
+        }
+    }
+    return 1;
 }

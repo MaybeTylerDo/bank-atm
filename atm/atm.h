@@ -16,6 +16,7 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <stdio.h>
+#include <stdbool.h> // Tyler added this
 
 typedef struct _ATM
 {
@@ -26,6 +27,7 @@ typedef struct _ATM
 
     // Protocol state
     // TODO add more, as needed
+    bool logged_in;
 } ATM;
 
 ATM* atm_create();
