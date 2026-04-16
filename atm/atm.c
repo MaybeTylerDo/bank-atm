@@ -31,6 +31,8 @@ ATM* atm_create()
     // Should reflect additions in the protocol state in atm.h
     // TODO set up more, as needed
     atm->logged_in = false;
+    atm->authorized_session = false;
+    atm->prompt = "ATM: ";
 
     return atm;
 }
@@ -61,6 +63,7 @@ void atm_process_command(ATM *atm, char *command)
 {
     // TODO: Implement the ATM's side of the ATM-bank protocol
     // 
+    printf(atm->prompt);
     char cmd[64];
     if (sscanf(command, "%63s", cmd) != 1){ // Checking if command is empty and avoids buffer overflow
         printf("Invalid Command\n");
@@ -70,7 +73,7 @@ void atm_process_command(ATM *atm, char *command)
     // Begin if statements for commands
     
     if (strcmp(cmd, "begin-session") == 0) {
-        char user[256];
+        char user[250];
         // gets user
         // read from user.card (created in bank)
         
@@ -86,8 +89,44 @@ void atm_process_command(ATM *atm, char *command)
         else {
             // Checks for valid username
             if (valid_user(user) == 0){
-                printf("No user\n");
-                return;
+                printf("No such user\n");
+            }
+            else {
+                // Open <user>.card
+                char filename[255];
+                sprintf(filename, "%s.card", user);
+                FILE* fptr;
+                fptr = fopen(filename, "r");
+                char pin[4];
+                if (fptr == NULL) {
+                    printf("Unable to access %s's card\n", user);
+                    return;
+                }
+                else {
+
+                }
+                // *************************************************
+                // GET PIN BASED ON .CARD FILE
+                // *************************************************
+                fclose(fptr);
+
+                // Prompt for PIN
+                char try_pin[4];
+                printf("PIN? ");
+                scanf("%s", try_pin);
+                if (strcmp(try_pin, pin) != 0) {
+                    printf("Not authorized\n");
+                }
+                else {
+                    printf("Authorized\n");
+                    // Change prompt from ATM: to ATM (<user>): 
+                    atm->logged_in = true;
+                    atm->authorized_session = true;
+                    sprintf(atm->prompt, "ATM (%s): ", user);
+                    strcpy(atm->user, user);
+                }
+
+                
             }
             // open <user>.card
             // prompt for PIN
