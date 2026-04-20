@@ -32,7 +32,8 @@ ATM* atm_create()
     // TODO set up more, as needed
     atm->logged_in = false;
     atm->authorized_session = false;
-    atm->prompt = "ATM: ";
+    strcpy(atm->prompt, "ATM: ");
+    atm->user[0] = '\0';
 
     return atm;
 }
@@ -73,7 +74,7 @@ void atm_process_command(ATM *atm, char *command)
     // Begin if statements for commands
     
     if (strcmp(cmd, "begin-session") == 0) {
-        char user[250];
+        char user[251];     // user limit of 250 char + 1 for terminator 
         // gets user
         // read from user.card (created in bank)
         
@@ -82,22 +83,25 @@ void atm_process_command(ATM *atm, char *command)
 
         if (atm->logged_in) {
             printf("A user is already logged in\n");
+            return;
         }
         else if (sscanf(command, "%*s %250s", user) != 1) {
             printf("Usage: begin-session <user-name>\n");
+            return;
         }
         else {
             // Checks for valid username
-            if (valid_user(user) == 0){
-                printf("No such user\n");
+            if (!valid_user(user)){    
+                printf("Usage: begin-session <user-name>\n");
+                return;
             }
             else {
                 // Open <user>.card
-                char filename[255];
+                char filename[256];
                 sprintf(filename, "%s.card", user);
                 FILE* fptr;
                 fptr = fopen(filename, "r");
-                char pin[4];
+                char pin[5];
                 if (fptr == NULL) {
                     printf("Unable to access %s's card\n", user);
                     return;
@@ -109,13 +113,18 @@ void atm_process_command(ATM *atm, char *command)
                 // GET PIN BASED ON .CARD FILE
                 // *************************************************
                 fclose(fptr);
-
+                // ************************************************
+                // Check to see if user matches a name on the bank
+                // printf("No such user\n");
+                // *************************************************
                 // Prompt for PIN
-                char try_pin[4];
+                char try_pin[5];
                 printf("PIN? ");
                 scanf("%s", try_pin);
+                // send AUTH to bank
                 if (strcmp(try_pin, pin) != 0) {
                     printf("Not authorized\n");
+                    return;
                 }
                 else {
                     printf("Authorized\n");
@@ -127,12 +136,8 @@ void atm_process_command(ATM *atm, char *command)
                 }
 
                 
-            }
-            // open <user>.card
-            // prompt for PIN
-            // send AUTH to bank
+            }    
         }
-
     }   
     else if (strcmp(cmd, "withdraw") == 0) {
         if (atm->logged_in) {
@@ -146,11 +151,20 @@ void atm_process_command(ATM *atm, char *command)
     }
     else if (strcmp(cmd, "end-session") == 0) {
         if (atm->logged_in) {
-        
+            atm->logged_in = false;
+            atm->authorized_session = false;
+            strcpy(atm->prompt, "ATM: ");
+            atm->user[0] = '\0';
+            printf("User logged out\n");
+            return;
+        }
+        else {
+            printf("No user logged in\n");
         }
     }
     else {
         // Error 
+        printf("Invalid command\n");
     }
 	/*
 	 * The following is a toy example that simply sends the
@@ -181,8 +195,8 @@ int valid_user(char *user) {
     }
     for (int i = 0; i < len; i++) {
         if (!((user[i] >= 'a' && user[i] <= 'z') || (user[i] >= 'A' && user[i] <= 'Z'))){
-            return 0;
+            return false;
         }
     }
-    return 1;
+    return true;
 }
