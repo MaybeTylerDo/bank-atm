@@ -75,6 +75,7 @@ void atm_process_command(ATM *atm, char *command)
     
     if (strcmp(cmd, "begin-session") == 0) {
         char user[251];     // user limit of 250 char + 1 for terminator 
+        char extra[64];
         // gets user
         // read from user.card (created in bank)
         
@@ -85,7 +86,7 @@ void atm_process_command(ATM *atm, char *command)
             printf("A user is already logged in\n");
             return;
         }
-        else if (sscanf(command, "%*s %250s", user) != 1) {
+        else if (sscanf(command, "%*s %250s %63s", user, extra) != 1) {
             printf("Usage: begin-session <user-name>\n");
             return;
         }
@@ -141,7 +142,30 @@ void atm_process_command(ATM *atm, char *command)
     }   
     else if (strcmp(cmd, "withdraw") == 0) {
         if (atm->logged_in) {
-        
+            int amt;
+            char extra[64];
+            // parse: withdraw <amt> and ensure no extra args
+            if (sscanf(command, "%*s %d %63s", &amt, extra) != 1 || amt < 0) {
+                printf("Usage: withdraw <amt>\n");
+                return;
+            }
+            // build msg to bank
+            char msg[512]; // amt is not limited to a specific amount of characters, thus we chose an arbitrarily large size
+            snprintf(msg, sizeof(msg), "withdrawal %s %d", atm->user, amt);
+
+            //send request to bank
+            atm_send(atm, msg, strlen(msg));
+
+            char reply[1024];
+            int n = atm_recv(atm, reply, sizeof(reply) - 1);
+            if (n <= 0) return;
+
+             // print bank response ("$xxx dispensed" or "Insufficient funds")
+            printf("%s\n", reply);
+
+        }
+        else {
+            printf("No user logged in\n");
         }
     }
     else if (strcmp(cmd, "balance") == 0) {
@@ -152,16 +176,18 @@ void atm_process_command(ATM *atm, char *command)
                 printf("Usage: balance\n");
                 return;
             }
-            char msg[259];
+            // build msg to bank
+            char msg[259];  // should be "balance <user>" which is 8 + 250 + 1 = 259 characters
             snprintf(msg, sizeof(msg), "balance %s", atm->user);
 
+            // send request to bank
             atm_send(atm, msg, strlen(msg));
 
             char reply[1024];
             int n = atm_recv(atm, reply, sizeof(reply) - 1);
             if (n <= 0) return;
-            reply[n] = '\0';
-            printf("%s\n", reply);      // Ensure that bank sends the reply with $
+            reply[n] = '\0'; 
+            printf("$%s\n", reply);      // Ensure that bank sends the reply without the $
         }
         else {
             printf("No user logged in\n");
