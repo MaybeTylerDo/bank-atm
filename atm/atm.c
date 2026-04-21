@@ -31,7 +31,7 @@ ATM* atm_create()
     // Should reflect additions in the protocol state in atm.h
     // TODO set up more, as needed
     atm->logged_in = false;
-    atm->authorized_session = false;
+   // atm->authorized_session = false;
     strcpy(atm->prompt, "ATM: ");
     atm->user[0] = '\0';
 
@@ -130,7 +130,7 @@ void atm_process_command(ATM *atm, char *command)
                     printf("Authorized\n");
                     // Change prompt from ATM: to ATM (<user>): 
                     atm->logged_in = true;
-                    atm->authorized_session = true;
+                    // atm->authorized_session = true;
                     sprintf(atm->prompt, "ATM (%s): ", user);
                     strcpy(atm->user, user);
                 }
@@ -146,13 +146,31 @@ void atm_process_command(ATM *atm, char *command)
     }
     else if (strcmp(cmd, "balance") == 0) {
         if (atm->logged_in) {
-        
+            // check for extra arguments
+            char extra[64];
+            if (sscanf(command, "%*s %63s", extra) == 1) {
+                printf("Usage: balance\n");
+                return;
+            }
+            char msg[259];
+            snprintf(msg, sizeof(msg), "balance %s", atm->user);
+
+            atm_send(atm, msg, strlen(msg));
+
+            char reply[1024];
+            int n = atm_recv(atm, reply, sizeof(reply) - 1);
+            if (n <= 0) return;
+            reply[n] = '\0';
+            printf("%s\n", reply);      // Ensure that bank sends the reply with $
+        }
+        else {
+            printf("No user logged in\n");
         }
     }
     else if (strcmp(cmd, "end-session") == 0) {
         if (atm->logged_in) {
             atm->logged_in = false;
-            atm->authorized_session = false;
+            // atm->authorized_session = false;
             strcpy(atm->prompt, "ATM: ");
             atm->user[0] = '\0';
             printf("User logged out\n");
