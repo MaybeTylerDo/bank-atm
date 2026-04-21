@@ -29,7 +29,6 @@ typedef struct _ATM
     // TODO add more, as needed
     bool logged_in; // Whether the ATM is in use 
     // bool authorized_session;    // Whether the ATM has authorized access for specific user
-    char prompt[300];    // the prompt "ATM: " or "ATM (<user>): "
     char user[251];    // name of the user
     // Maybe have an id code?
 } ATM;
