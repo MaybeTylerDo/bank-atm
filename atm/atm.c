@@ -32,7 +32,7 @@ ATM* atm_create()
     // TODO set up more, as needed
     atm->logged_in = false;
    // atm->authorized_session = false;
-    strcpy(atm->prompt, "ATM: ");
+    
     atm->user[0] = '\0';
 
     return atm;
@@ -64,6 +64,12 @@ void atm_process_command(ATM *atm, char *command)
 {
     // TODO: Implement the ATM's side of the ATM-bank protocol
     // 
+    if (atm->user[0] == '\0'){
+        printf("ATM: ");
+    }
+    else {
+        printf("ATM %s: ", atm->user);
+    }
     char cmd[64];
     if (sscanf(command, "%63s", cmd) != 1){ // Checking if command is empty and avoids buffer overflow
         printf("Invalid command\n");
@@ -174,7 +180,7 @@ void atm_process_command(ATM *atm, char *command)
         if (atm->logged_in) {
             atm->logged_in = false;
             // atm->authorized_session = false;
-            strcpy(atm->prompt, "ATM: ");
+            
             atm->user[0] = '\0';
             printf("User logged out\n");
             return;
