@@ -64,10 +64,9 @@ void atm_process_command(ATM *atm, char *command)
 {
     // TODO: Implement the ATM's side of the ATM-bank protocol
     // 
-    printf(atm->prompt);
     char cmd[64];
     if (sscanf(command, "%63s", cmd) != 1){ // Checking if command is empty and avoids buffer overflow
-        printf("Invalid Command\n");
+        printf("Invalid command\n");
         return;
     }
 
@@ -97,47 +96,25 @@ void atm_process_command(ATM *atm, char *command)
                 return;
             }
             else {
-                // Open <user>.card
+                // Open <user>.card in current directory.
                 char filename[256];
+                FILE *fptr;
+
                 sprintf(filename, "%s.card", user);
-                FILE* fptr;
                 fptr = fopen(filename, "r");
-                char pin[5];
                 if (fptr == NULL) {
                     printf("Unable to access %s's card\n", user);
                     return;
                 }
-                else {
-
-                }
-                // *************************************************
-                // GET PIN BASED ON .CARD FILE
-                // *************************************************
                 fclose(fptr);
-                // ************************************************
-                // Check to see if user matches a name on the bank
-                // printf("No such user\n");
-                // *************************************************
-                // Prompt for PIN
-                char try_pin[5];
-                printf("PIN? ");
-                scanf("%s", try_pin);
-                // send AUTH to bank
-                if (strcmp(try_pin, pin) != 0) {
-                    printf("Not authorized\n");
-                    return;
-                }
-                else {
-                    printf("Authorized\n");
-                    // Change prompt from ATM: to ATM (<user>): 
-                    atm->logged_in = true;
-                    // atm->authorized_session = true;
-                    sprintf(atm->prompt, "ATM (%s): ", user);
-                    strcpy(atm->user, user);
-                }
 
-                
-            }    
+                /*
+                 * Authentication flow is intentionally left for the
+                 * protocol/auth implementation step.
+                 */
+                printf("Not authorized\n");
+                return;
+            }
         }
     }   
     else if (strcmp(cmd, "withdraw") == 0) {
