@@ -147,7 +147,7 @@ void atm_process_command(ATM *atm, char *command)
             }
             // build msg to bank
             char msg[512]; // amt is not limited to a specific amount of characters, thus we chose an arbitrarily large size
-            snprintf(msg, sizeof(msg), "withdrawal %s %d", atm->user, amt);
+            snprintf(msg, sizeof(msg), "withdraw %s %d", atm->user, amt);
 
             //send request to bank
             atm_send(atm, msg, strlen(msg));
@@ -155,7 +155,7 @@ void atm_process_command(ATM *atm, char *command)
             char reply[1024];
             int n = atm_recv(atm, reply, sizeof(reply) - 1);
             if (n <= 0) return;
-
+            reply[n] = '\0';
              // print bank response ("$xxx dispensed" or "Insufficient funds")
             printf("%s\n", reply);
 
