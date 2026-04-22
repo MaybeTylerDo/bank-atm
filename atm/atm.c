@@ -60,16 +60,19 @@ ssize_t atm_recv(ATM *atm, char *data, size_t max_data_len)
     return recvfrom(atm->sockfd, data, max_data_len, 0, NULL, NULL);
 }
 
+void atm_print_prompt(ATM *atm)
+{
+    if (atm->logged_in && atm->user[0] != '\0') {
+        printf("ATM (%s):  ", atm->user);
+        return;
+    }
+    printf("ATM: ");
+}
+
 void atm_process_command(ATM *atm, char *command)
 {
     // TODO: Implement the ATM's side of the ATM-bank protocol
-    // 
-    if (atm->user[0] == '\0'){
-        printf("ATM: ");
-    }
-    else {
-        printf("ATM %s: ", atm->user);
-    }
+    //
     char cmd[64];
     if (sscanf(command, "%63s", cmd) != 1){ // Checking if command is empty and avoids buffer overflow
         printf("Invalid command\n");

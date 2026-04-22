@@ -8,21 +8,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-static const char prompt[] = "ATM: ";
-
 int main()
 {
     char user_input[1000];
 
     ATM *atm = atm_create();
 
-    printf("%s", prompt);
+    atm_print_prompt(atm);
     fflush(stdout);
 
-    while (fgets(user_input, 10000,stdin) != NULL)
+    while (fgets(user_input, sizeof(user_input), stdin) != NULL)
     {
         atm_process_command(atm, user_input);
-        printf("%s", prompt);
+        atm_print_prompt(atm);
         fflush(stdout);
     }
 	return EXIT_SUCCESS;
