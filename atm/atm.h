@@ -39,6 +39,7 @@ ssize_t atm_send(ATM *atm, char *data, size_t data_len);
 ssize_t atm_recv(ATM *atm, char *data, size_t max_data_len);
 void atm_process_command(ATM *atm, char *command);
 void atm_print_prompt(ATM *atm);
+int atm_load_init_file(const char *path);
 int valid_user(char *user);
 
 #endif

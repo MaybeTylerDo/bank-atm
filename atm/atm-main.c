@@ -8,9 +8,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-int main()
+int main(int argc, char **argv)
 {
     char user_input[1000];
+
+    if (argc != 2 || !atm_load_init_file(argv[1])) {
+        printf("Error opening ATM initialization file\n");
+        return 64;
+    }
 
     ATM *atm = atm_create();
 

@@ -69,6 +69,16 @@ void atm_print_prompt(ATM *atm)
     printf("ATM: ");
 }
 
+int atm_load_init_file(const char *path)
+{
+    FILE *fp = fopen(path, "r");
+    if (fp == NULL) {
+        return 0;
+    }
+    fclose(fp);
+    return 1;
+}
+
 void atm_process_command(ATM *atm, char *command)
 {
     // TODO: Implement the ATM's side of the ATM-bank protocol
