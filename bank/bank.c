@@ -3,6 +3,66 @@
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <limits.h>
+#include <ctype.h>
+
+static int is_valid_username(const char *user)
+{
+    size_t len = strlen(user);
+    size_t i;
+    if (len == 0 || len > 250) {
+        return 0;
+    }
+    for (i = 0; i < len; i++) {
+        if (!isalpha((unsigned char) user[i])) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int is_valid_pin(const char *pin)
+{
+    int i;
+    if (strlen(pin) != 4) {
+        return 0;
+    }
+    for (i = 0; i < 4; i++) {
+        if (!isdigit((unsigned char) pin[i])) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int parse_nonnegative_int(const char *s, int *out)
+{
+    long value;
+    char *end;
+    if (s == NULL || s[0] == '\0') {
+        return 0;
+    }
+    value = strtol(s, &end, 10);
+    if (*end != '\0' && *end != '\n') {
+        return 0;
+    }
+    if (value < 0 || value > INT_MAX) {
+        return 0;
+    }
+    *out = (int) value;
+    return 1;
+}
+
+static int find_user_index(Bank *bank, const char *name)
+{
+    int i;
+    for (i = 0; i < bank->user_count; i++) {
+        if (bank->users[i].in_use && strcmp(bank->users[i].name, name) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
 
 Bank* bank_create()
 {
@@ -29,6 +89,8 @@ Bank* bank_create()
 
     // Set up the protocol state
     // TODO set up more, as needed
+    bank->user_count = 0;
+    memset(bank->users, 0, sizeof(bank->users));
 
     return bank;
 }
@@ -57,7 +119,107 @@ ssize_t bank_recv(Bank *bank, char *data, size_t max_data_len)
 
 void bank_process_local_command(Bank *bank, char *command, size_t len)
 {
-    // TODO: Implement the bank's local commands
+    char cmd[32];
+    (void) len;
+
+    if (sscanf(command, "%31s", cmd) != 1) {
+        printf("Invalid command\n");
+        return;
+    }
+
+    if (strcmp(cmd, "create-user") == 0) {
+        char user[251], pin[5], balance_s[64], extra[64];
+        int balance;
+        int idx;
+        char filename[256];
+        FILE *card;
+
+        if (sscanf(command, "%*s %250s %4s %63s %63s", user, pin, balance_s, extra) != 3 ||
+            !is_valid_username(user) || !is_valid_pin(pin) || !parse_nonnegative_int(balance_s, &balance)) {
+            printf("Usage:  create-user <user-name> <pin> <balance>\n");
+            return;
+        }
+
+        if (find_user_index(bank, user) >= 0) {
+            printf("Error:  user %s already exists\n", user);
+            return;
+        }
+
+        if (bank->user_count >= BANK_MAX_USERS) {
+            printf("Error creating card file for user %s\n", user);
+            return;
+        }
+
+        idx = bank->user_count;
+        bank->users[idx].in_use = true;
+        strcpy(bank->users[idx].name, user);
+        strcpy(bank->users[idx].pin, pin);
+        bank->users[idx].balance = balance;
+
+        snprintf(filename, sizeof(filename), "%s.card", user);
+        card = fopen(filename, "w");
+        if (card == NULL) {
+            memset(&bank->users[idx], 0, sizeof(BankUser));
+            printf("Error creating card file for user %s\n", user);
+            return;
+        }
+
+        /* Minimal placeholder card data; protocol-specific contents can change later. */
+        fprintf(card, "%s\n", user);
+        fclose(card);
+
+        bank->user_count++;
+        printf("Created user %s\n", user);
+        return;
+    }
+
+    if (strcmp(cmd, "deposit") == 0) {
+        char user[251], amt_s[64], extra[64];
+        int amt;
+        int idx;
+
+        if (sscanf(command, "%*s %250s %63s %63s", user, amt_s, extra) != 2 ||
+            !is_valid_username(user) || !parse_nonnegative_int(amt_s, &amt)) {
+            printf("Usage:  deposit <user-name> <amt>\n");
+            return;
+        }
+
+        idx = find_user_index(bank, user);
+        if (idx < 0) {
+            printf("No such user\n");
+            return;
+        }
+
+        if (bank->users[idx].balance > INT_MAX - amt) {
+            printf("Too rich for this program\n");
+            return;
+        }
+
+        bank->users[idx].balance += amt;
+        printf("$%d added to %s's account\n", amt, user);
+        return;
+    }
+
+    if (strcmp(cmd, "balance") == 0) {
+        char user[251], extra[64];
+        int idx;
+
+        if (sscanf(command, "%*s %250s %63s", user, extra) != 1 || !is_valid_username(user)) {
+            printf("Usage:  balance <user-name>\n");
+            return;
+        }
+
+        idx = find_user_index(bank, user);
+        if (idx < 0) {
+            printf("No such user\n");
+            return;
+        }
+
+        printf("$%d\n", bank->users[idx].balance);
+        return;
+    }
+
+    printf("Invalid command\n");
 }
 
 void bank_process_remote_command(Bank *bank, char *command, size_t len)

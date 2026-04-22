@@ -19,6 +19,17 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <stdio.h>
+#include <stdbool.h>
+
+#define BANK_MAX_USERS 1000
+
+typedef struct _BankUser
+{
+    char name[251];
+    char pin[5];
+    int balance;
+    bool in_use;
+} BankUser;
 
 typedef struct _Bank
 {
@@ -29,6 +40,8 @@ typedef struct _Bank
 
     // Protocol state
     // TODO add more, as needed
+    BankUser users[BANK_MAX_USERS];
+    int user_count;
 } Bank;
 
 Bank* bank_create();
