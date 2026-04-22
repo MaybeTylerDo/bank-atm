@@ -166,6 +166,8 @@ void bank_process_local_command(Bank *bank, char *command, size_t len)
 
         /* Minimal placeholder card data; protocol-specific contents can change later. */
         fprintf(card, "%s\n", user);
+	fprintf(card, "%s\n", pin);
+	fprintf(card, "%s\n", balance_s);
         fclose(card);
 
         bank->user_count++;
@@ -232,12 +234,12 @@ void bank_process_remote_command(Bank *bank, char *command, size_t len)
 	 * it back to the ATM before printing it to stdout.
 	 */
 
-	/*
+	
     char sendline[1000];
     command[len]=0;
     sprintf(sendline, "Bank got: %s", command);
     bank_send(bank, sendline, strlen(sendline));
     printf("Received the following:\n");
     fputs(command, stdout);
-	*/
+	
 }
