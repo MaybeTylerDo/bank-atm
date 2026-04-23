@@ -19,6 +19,12 @@ int main(int argc, char**argv)
    char sendline[1000];
    char recvline[1000];
 
+   if (argc != 2 || !bank_load_init_file(argv[1]))
+   {
+       printf("Error opening bank initialization file\n");
+       return 64;
+   }
+
    
    Bank *bank = bank_create();
 
@@ -45,7 +51,7 @@ int main(int argc, char**argv)
        }
        else if(FD_ISSET(bank->sockfd, &fds))
        {
-           n = bank_recv(bank, recvline, sizeof(recvline));
+           n = bank_recv(bank, recvline, sizeof(recvline) - 1);
            bank_process_remote_command(bank, recvline, n);
        }
    }

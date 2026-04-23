@@ -117,6 +117,16 @@ ssize_t bank_recv(Bank *bank, char *data, size_t max_data_len)
     return recvfrom(bank->sockfd, data, max_data_len, 0, NULL, NULL);
 }
 
+int bank_load_init_file(const char *path)
+{
+    FILE *fp = fopen(path, "r");
+    if (fp == NULL) {
+        return 0;
+    }
+    fclose(fp);
+    return 1;
+}
+
 void bank_process_local_command(Bank *bank, char *command, size_t len)
 {
     char cmd[32];
@@ -227,20 +237,35 @@ void bank_process_local_command(Bank *bank, char *command, size_t len)
 
 void bank_process_remote_command(Bank *bank, char *command, size_t len)
 {
-    // TODO: Implement the bank side of the ATM-bank protocol
+    char cmd[32];
 
-	/*
-	 * The following is a toy example that simply receives a
-	 * string from the ATM, prepends "Bank got: " and echoes 
-	 * it back to the ATM before printing it to stdout.
-	 */
+    if (len <= 0) {
+        return;
+    }
 
-	/*	
-    char sendline[1000];
-    command[len]=0;
-    sprintf(sendline, "Bank got: %s", command);
-    bank_send(bank, sendline, strlen(sendline));
-    printf("Received the following:\n");
-    fputs(command, stdout);
-	*/
+    command[len] = '\0';
+    if (sscanf(command, "%31s", cmd) != 1) {
+        return;
+    }
+
+    /*
+     * Minimal remote-command routing skeleton.
+     * TODO: Replace these placeholder responses with full protocol logic.
+     */
+    if (strcmp(cmd, "auth") == 0) {
+        bank_send(bank, "Not authorized", strlen("Not authorized"));
+        return;
+    }
+
+    if (strcmp(cmd, "balance") == 0) {
+        bank_send(bank, "0", strlen("0"));
+        return;
+    }
+
+    if (strcmp(cmd, "withdrawal") == 0) {
+        bank_send(bank, "Insufficient funds", strlen("Insufficient funds"));
+        return;
+    }
+
+    bank_send(bank, "Invalid command", strlen("Invalid command"));
 }
