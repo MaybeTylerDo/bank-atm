@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <ctype.h>
 
 ATM* atm_create()
 {
@@ -125,43 +126,61 @@ void atm_process_command(ATM *atm, char *command)
                     printf("Unable to access %s's card\n", user);
                     return;
                 }
-		printf("Please enter your pin:\n");
+		printf("PIN? ");
 
-		int loop = 1;
-		char user_input[1000];
-		while (loop == 1) {
-		    fgets(user_input, 5, stdin);
-                    fflush(stdout);
-		    if (strcmp(user_input, "") != 0) {
-		        loop = 0;
-		    }
-		}
-		char *endptr;
-		int input_pin;
-		input_pin = strtol(user_input, &endptr, 10);
+        char user_input[16];
+        if (!fgets(user_input, sizeof(user_input), stdin)) {
+            fclose(fptr);
+            return;
+        }
 
-		char name[251];
-                char pin[5];
-		int npin;
-                fgets(name, 251, fptr);
-                fgets(pin, 5, fptr);
-		npin = strtol(pin, &endptr, 10);
-		if (input_pin == npin) {
-		    printf("Authorized");
-		    atm->logged_in = true;
-		    strncpy(user, atm->user, sizeof(user));
-		} else {
-		    printf("Not Authorized");
-	        }
-		fclose(fptr);
-		fflush(stdin);
-		fflush(stdout);
+        // strip newline
+        user_input[strcspn(user_input, "\n")] = '\0';
 
+        // validate format: exactly 4 digits
+        if (strlen(user_input) != 4) {
+            printf("Not authorized\n");
+            fclose(fptr);
+            return;
+        }
+        for (int i = 0; i < 4; i++) {
+            if (!isdigit((unsigned char)user_input[i])) {
+                printf("Not authorized\n");
+                fclose(fptr);
+                return;
+            }
+        }
+
+        // read stored pin from file
+        char name[251];
+        char pin[16];
+
+        if (!fgets(name, sizeof(name), fptr) || !fgets(pin, sizeof(pin), fptr)) {
+            printf("Not authorized\n");
+            fclose(fptr);
+            return;
+        }
+
+        // strip newline from stored pin
+        pin[strcspn(pin, "\n")] = '\0';
+
+        // compare as strings
+        if (strcmp(user_input, pin) == 0) {
+            printf("Authorized\n");
+            atm->logged_in = true;
+            strncpy(atm->user, user, sizeof(atm->user));
+            atm->user[sizeof(atm->user) - 1] = '\0';
+        } else {
+            printf("Not authorized\n");
+        }
+
+        fclose(fptr);
+        return;
                 /*
                  * Authentication flow is intentionally left for the
                  * protocol/auth implementation step.
                  */
-                return;
+            
             }
         }
     }   
