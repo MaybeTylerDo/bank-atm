@@ -237,35 +237,49 @@ void bank_process_local_command(Bank *bank, char *command, size_t len)
 
 void bank_process_remote_command(Bank *bank, char *command, size_t len)
 {
-    char cmd[32];
-
-    if (len <= 0) {
-        return;
-    }
-
+    char cmd[64], user[251];
+    int amt;
+    
     command[len] = '\0';
-    if (sscanf(command, "%31s", cmd) != 1) {
+    if (sscanf(command, "%s %s %d", cmd, user, &amt) < 2) {
         return;
     }
-
-    /*
-     * Minimal remote-command routing skeleton.
-     * TODO: Replace these placeholder responses with full protocol logic.
-     */
-    if (strcmp(cmd, "auth") == 0) {
-        bank_send(bank, "Not authorized", strlen("Not authorized"));
-        return;
-    }
+   
+    int idx = find_user_index(bank, user);
+    char response[256];
 
     if (strcmp(cmd, "balance") == 0) {
-        bank_send(bank, "0", strlen("0"));
-        return;
+        if (idx < 0) {
+            sprintf(response, "No such user");
+        } else {
+            sprintf(response, "$%d", bank->users[idx].balance);
+        }
+        bank_send(bank, response, strlen(response));
+    }
+    else if (strcmp(cmd, "withdraw") == 0) {
+        if (idx < 0) {
+            sprintf(response, "No such user");
+        } else if (bank->users[idx].balance < amt) {
+            sprintf(response, "Insufficient funds");
+        } else {
+            bank->users[idx].balance -= amt;
+            sprintf(response, "$%d dispensed", amt);
+        }
+        bank_send(bank, response, strlen(response));
     }
 
-    if (strcmp(cmd, "withdrawal") == 0) {
-        bank_send(bank, "Insufficient funds", strlen("Insufficient funds"));
-        return;
-    }
+	/*
+	 * The following is a toy example that simply receives a
+	 * string from the ATM, prepends "Bank got: " and echoes 
+	 * it back to the ATM before printing it to stdout.
+	 */
 
-    bank_send(bank, "Invalid command", strlen("Invalid command"));
+	/*	
+    char sendline[1000];
+    command[len]=0;
+    sprintf(sendline, "Bank got: %s", command);
+    bank_send(bank, sendline, strlen(sendline));
+    printf("Received the following:\n");
+    fputs(command, stdout);
+	*/
 }
