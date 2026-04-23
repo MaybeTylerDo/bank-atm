@@ -19,6 +19,7 @@ int main(int argc, char**argv)
    char sendline[1000];
    char recvline[1000];
 
+   
    Bank *bank = bank_create();
 
    printf("%s", prompt);

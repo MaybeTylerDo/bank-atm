@@ -128,13 +128,14 @@ void bank_process_local_command(Bank *bank, char *command, size_t len)
     }
 
     if (strcmp(cmd, "create-user") == 0) {
-        char user[251], pin[5], balance_s[64], extra[64];
+        char user[251], pin[6], balance_s[64], extra[64];
+        // pin[6] so it can accept any extra char and if it has 5 characters, then it wont be validated
         int balance;
         int idx;
         char filename[256];
         FILE *card;
 
-        if (sscanf(command, "%*s %250s %4s %63s %63s", user, pin, balance_s, extra) != 3 ||
+        if (sscanf(command, "%*s %250s %5s %63s %63s", user, pin, balance_s, extra) != 3 ||
             !is_valid_username(user) || !is_valid_pin(pin) || !parse_nonnegative_int(balance_s, &balance)) {
             printf("Usage:  create-user <user-name> <pin> <balance>\n");
             return;
