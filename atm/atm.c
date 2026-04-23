@@ -125,13 +125,42 @@ void atm_process_command(ATM *atm, char *command)
                     printf("Unable to access %s's card\n", user);
                     return;
                 }
-                fclose(fptr);
+		printf("Please enter your pin:\n");
+
+		int loop = 1;
+		char user_input[1000];
+		while (loop == 1) {
+		    fgets(user_input, 5, stdin);
+                    fflush(stdout);
+		    if (strcmp(user_input, "") != 0) {
+		        loop = 0;
+		    }
+		}
+		char *endptr;
+		int input_pin;
+		input_pin = strtol(user_input, &endptr, 10);
+
+		char name[251];
+                char pin[5];
+		int npin;
+                fgets(name, 251, fptr);
+                fgets(pin, 5, fptr);
+		npin = strtol(pin, &endptr, 10);
+		if (input_pin == npin) {
+		    printf("Authorized");
+		    atm->logged_in = true;
+		    strncpy(user, atm->user, sizeof(user));
+		} else {
+		    printf("Not Authorized");
+	        }
+		fclose(fptr);
+		fflush(stdin);
+		fflush(stdout);
 
                 /*
                  * Authentication flow is intentionally left for the
                  * protocol/auth implementation step.
                  */
-                printf("Not authorized\n");
                 return;
             }
         }
