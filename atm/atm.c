@@ -129,16 +129,13 @@ void atm_process_command(ATM *atm, char *command)
 
 		int loop = 1;
 		char user_input[1000];
-		/*while (loop == 1) {
+		while (loop == 1) {
 		    fgets(user_input, 5, stdin);
                     fflush(stdout);
 		    if (strcmp(user_input, "") != 0) {
 		        loop = 0;
 		    }
-		}*/
-        
-        fgets(user_input, sizeof(user_input), stdin);
-        user_input[strcspn(user_input, "\n")] = '\0';
+		}
 		char *endptr;
 		int input_pin;
 		input_pin = strtol(user_input, &endptr, 10);
