@@ -226,12 +226,11 @@ void atm_process_command(ATM *atm, char *command)
 
             // send request to bank
             atm_send(atm, msg, strlen(msg));
-
             char reply[1024];
             int n = atm_recv(atm, reply, sizeof(reply) - 1);
             if (n <= 0) return;
             reply[n] = '\0'; 
-            printf("$%s\n", reply);      // Ensure that bank sends the reply without the $
+            printf("%s\n", reply);      // Ensure that bank sends the reply with the $
         }
         else {
             printf("No user logged in\n");
