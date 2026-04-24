@@ -274,7 +274,37 @@ void atm_process_command(ATM *atm, char *command)
             }
 
             return;
-        }
+        } else {
+	    char msg[512];
+	    char reply[1024];
+	    int n;
+
+	    snprintf(msg, sizeof(msg), "pincheck %s %s", user, pin);
+
+	    atm_send(atm, msg, strlen(msg));
+
+	    n = atm_recv(atm, reply, sizeof(reply) - 1);
+
+	    if (n <= 0) {
+	        return;
+	    }
+
+	    if (strcmp("1", reply) != 0) {
+		fclose(fptr);
+		
+		atm->failed_pin_attempts++;
+                audit_log("failed-login", user);
+
+                if (atm->failed_pin_attempts >= MAX_PIN_ATTEMPTS) {
+                    atm->lockout_until = time(NULL) + LOCKOUT_SECONDS;
+                    atm->failed_pin_attempts = 0;
+                    printf("Too many failed attempts. Try again later.\n");
+                } else {
+                     printf("Not authorized\n");
+                }
+	        return;
+	    }
+	}
 
         fclose(fptr);
 

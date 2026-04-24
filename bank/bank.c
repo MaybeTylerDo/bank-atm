@@ -397,6 +397,23 @@ void bank_process_remote_command(Bank *bank, char *command, size_t len)
         return;
     }
 
+    if (strcmp(cmd, "pincheck") == 0) {
+	char pin[6];
+        if (sscanf(command, "%*s %250s %6s %63s", user, pin, extra) != 2) {
+	    /* To get to this point, the atm has to already have validated the input, as it is not user generated, so this part shouldn't be necessary */
+	    printf("Something has gone very wrong");
+	    return;
+	}
+
+	if (strcmp(pin, bank->users[find_user_index(bank, user)].pin) == 0) {
+	    snprintf(response, sizeof(response), "1");
+	} else {
+	    snprintf(response, sizeof(response), "0");
+	}
+	bank_send(bank, response, strlen(response));
+	return;
+    }
+
     audit_log("invalid-remote-command", cmd);
     bank_send_auth(bank, "Invalid request");
 }
