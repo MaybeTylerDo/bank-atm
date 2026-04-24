@@ -16,6 +16,7 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <stdio.h>
+#include <time.h> // Added by Vetri
 #include <stdbool.h> // Tyler added this
 
 typedef struct _ATM
@@ -31,6 +32,11 @@ typedef struct _ATM
     // bool authorized_session;    // Whether the ATM has authorized access for specific user
     char user[251];    // name of the user
     // Maybe have an id code?
+    unsigned int session_id; //vetri
+    unsigned int command_counter;
+    int session_command_count;
+    int failed_pin_attempts;
+    time_t lockout_until;
 } ATM;
 
 ATM* atm_create();
