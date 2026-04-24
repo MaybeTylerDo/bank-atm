@@ -6,6 +6,18 @@
 #include <limits.h>
 #include <ctype.h>
 
+#define MAX_WITHDRAW_PER_TXN 500
+
+static void audit_log(const char *event, const char *detail)
+{
+    FILE *fp = fopen("security.log", "a");
+    if (fp == NULL) {
+        return;
+    }
+    fprintf(fp, "[BANK] %s: %s\n", event, detail);
+    fclose(fp);
+}
+
 static int is_valid_username(const char *user)
 {
     size_t len = strlen(user);
@@ -39,17 +51,59 @@ static int parse_nonnegative_int(const char *s, int *out)
 {
     long value;
     char *end;
+    size_t i;
+
     if (s == NULL || s[0] == '\0') {
         return 0;
     }
+
+    for (i = 0; s[i] != '\0' && s[i] != '\n'; i++) {
+        if (!isdigit((unsigned char) s[i])) {
+            return 0;
+        }
+    }
+
     value = strtol(s, &end, 10);
-    if (*end != '\0' && *end != '\n') {
+
+    if ((*end != '\0' && *end != '\n') || value < 0 || value > INT_MAX) {
         return 0;
     }
-    if (value < 0 || value > INT_MAX) {
-        return 0;
-    }
+
     *out = (int) value;
+    return 1;
+}
+
+static int parse_positive_int(const char *s, int *out)
+{
+    if (!parse_nonnegative_int(s, out)) {
+        return 0;
+    }
+    return *out > 0;
+}
+
+static int parse_uint_token(const char *s, unsigned int *out)
+{
+    unsigned long value;
+    char *end;
+    size_t i;
+
+    if (s == NULL || s[0] == '\0') {
+        return 0;
+    }
+
+    for (i = 0; s[i] != '\0' && s[i] != '\n'; i++) {
+        if (!isdigit((unsigned char) s[i])) {
+            return 0;
+        }
+    }
+
+    value = strtoul(s, &end, 10);
+
+    if ((*end != '\0' && *end != '\n') || value > UINT_MAX) {
+        return 0;
+    }
+
+    *out = (unsigned int) value;
     return 1;
 }
 
@@ -62,6 +116,25 @@ static int find_user_index(Bank *bank, const char *name)
         }
     }
     return -1;
+}
+
+static int check_replay(BankUser *user, unsigned int session_id, unsigned int counter)
+{
+    if (session_id == 0 || counter == 0) {
+        return 0;
+    }
+
+    if (user->last_session_id == session_id && counter <= user->last_command_counter) {
+        return 0;
+    }
+
+    if (user->last_session_id != session_id) {
+        user->last_session_id = session_id;
+        user->last_command_counter = 0;
+    }
+
+    user->last_command_counter = counter;
+    return 1;
 }
 
 Bank* bank_create()
@@ -162,6 +235,9 @@ void bank_process_local_command(Bank *bank, char *command, size_t len)
         }
 
         idx = bank->user_count;
+
+        memset(&bank->users[idx], 0, sizeof(BankUser));
+
         bank->users[idx].in_use = true;
         strcpy(bank->users[idx].name, user);
         strcpy(bank->users[idx].pin, pin);
@@ -192,7 +268,7 @@ void bank_process_local_command(Bank *bank, char *command, size_t len)
         int idx;
 
         if (sscanf(command, "%*s %250s %63s %63s", user, amt_s, extra) != 2 ||
-            !is_valid_username(user) || !parse_nonnegative_int(amt_s, &amt)) {
+            !is_valid_username(user) || !parse_positive_int(amt_s, &amt)) {
             printf("Usage:  deposit <user-name> <amt>\n");
             return;
         }
@@ -237,36 +313,84 @@ void bank_process_local_command(Bank *bank, char *command, size_t len)
 
 void bank_process_remote_command(Bank *bank, char *command, size_t len)
 {
-    char cmd[64], user[251];
+    char cmd[64], user[251], amt_s[64], session_s[64], counter_s[64], extra[64];
+    char response[256];
+    unsigned int session_id;
+    unsigned int counter;
+    int idx;
     int amt;
-    
-    command[len] = '\0';
-    if (sscanf(command, "%s %s %d", cmd, user, &amt) < 2) {
+
+    if (len >= 1000) {
         return;
     }
-   
-    int idx = find_user_index(bank, user);
-    char response[256];
+
+    command[len] = '\0';
+
+    if (sscanf(command, "%63s", cmd) != 1) {
+        return;
+    }
 
     if (strcmp(cmd, "balance") == 0) {
-        if (idx < 0) {
-            sprintf(response, "No such user");
-        } else {
-            sprintf(response, "$%d", bank->users[idx].balance);
+        if (sscanf(command, "%*s %250s %63s %63s %63s", user, session_s, counter_s, extra) != 3 ||
+            !is_valid_username(user) ||
+            !parse_uint_token(session_s, &session_id) ||
+            !parse_uint_token(counter_s, &counter)) {
+            audit_log("malformed-remote", "balance");
+            return;
         }
-        bank_send(bank, response, strlen(response));
-    }
-    else if (strcmp(cmd, "withdraw") == 0) {
+
+        idx = find_user_index(bank, user);
+
         if (idx < 0) {
-            sprintf(response, "No such user");
+            snprintf(response, sizeof(response), "Invalid request");
+            audit_log("remote-invalid-user", user);
+        } else if (!check_replay(&bank->users[idx], session_id, counter)) {
+            snprintf(response, sizeof(response), "Invalid request");
+            audit_log("replay-blocked", user);
+        } else {
+            snprintf(response, sizeof(response), "$%d", bank->users[idx].balance);
+        }
+
+        bank_send(bank, response, strlen(response));
+        return;
+    }
+
+    if (strcmp(cmd, "withdraw") == 0) {
+        if (sscanf(command, "%*s %250s %63s %63s %63s %63s", user, amt_s, session_s, counter_s, extra) != 4 ||
+            !is_valid_username(user) ||
+            !parse_positive_int(amt_s, &amt) ||
+            !parse_uint_token(session_s, &session_id) ||
+            !parse_uint_token(counter_s, &counter)) {
+            audit_log("malformed-remote", "withdraw");
+            return;
+        }
+
+        idx = find_user_index(bank, user);
+
+        if (idx < 0) {
+            snprintf(response, sizeof(response), "Invalid request");
+            audit_log("remote-invalid-user", user);
+        } else if (!check_replay(&bank->users[idx], session_id, counter)) {
+            snprintf(response, sizeof(response), "Invalid request");
+            audit_log("replay-blocked", user);
+        } else if (amt > MAX_WITHDRAW_PER_TXN) {
+            snprintf(response, sizeof(response), "Withdrawal amount exceeds transaction limit");
+            audit_log("transaction-limit", user);
         } else if (bank->users[idx].balance < amt) {
-            sprintf(response, "Insufficient funds");
+            snprintf(response, sizeof(response), "Insufficient funds");
+            audit_log("insufficient-funds", user);
         } else {
             bank->users[idx].balance -= amt;
-            sprintf(response, "$%d dispensed", amt);
+            snprintf(response, sizeof(response), "$%d dispensed", amt);
+            audit_log("withdraw", user);
         }
+
         bank_send(bank, response, strlen(response));
+        return;
     }
+
+    audit_log("invalid-remote-command", cmd);
+}
 
 	/*
 	 * The following is a toy example that simply receives a
@@ -282,4 +406,3 @@ void bank_process_remote_command(Bank *bank, char *command, size_t len)
     printf("Received the following:\n");
     fputs(command, stdout);
 	*/
-}
