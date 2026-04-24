@@ -123,8 +123,14 @@ void atm_process_command(ATM *atm, char *command)
                 sprintf(filename, "%s.card", user);
                 fptr = fopen(filename, "r");
                 if (fptr == NULL) {
+                    if (access(filename, F_OK) == -1) {
+                    // user.card does not exist
+                    printf("No such user\n");
+                } else {
+                    // file exists but can't be opened
                     printf("Unable to access %s's card\n", user);
-                    return;
+                }
+                return;
                 }
 		printf("PIN? ");
 
