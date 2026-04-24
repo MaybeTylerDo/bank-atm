@@ -29,6 +29,8 @@ typedef struct _BankUser
     char pin[5];
     int balance;
     bool in_use;
+    unsigned int last_session_id;
+    unsigned int last_command_counter;
 } BankUser;
 
 typedef struct _Bank
