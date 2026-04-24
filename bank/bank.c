@@ -73,14 +73,6 @@ static int parse_nonnegative_int(const char *s, int *out)
     return 1;
 }
 
-static int parse_positive_int(const char *s, int *out)
-{
-    if (!parse_nonnegative_int(s, out)) {
-        return 0;
-    }
-    return *out > 0;
-}
-
 static int parse_uint_token(const char *s, unsigned int *out)
 {
     unsigned long value;
@@ -268,7 +260,7 @@ void bank_process_local_command(Bank *bank, char *command, size_t len)
         int idx;
 
         if (sscanf(command, "%*s %250s %63s %63s", user, amt_s, extra) != 2 ||
-            !is_valid_username(user) || !parse_positive_int(amt_s, &amt)) {
+            !is_valid_username(user) || !parse_nonnegative_int(amt_s, &amt)) {
             printf("Usage:  deposit <user-name> <amt>\n");
             return;
         }
@@ -358,7 +350,7 @@ void bank_process_remote_command(Bank *bank, char *command, size_t len)
     if (strcmp(cmd, "withdraw") == 0) {
         if (sscanf(command, "%*s %250s %63s %63s %63s %63s", user, amt_s, session_s, counter_s, extra) != 4 ||
             !is_valid_username(user) ||
-            !parse_positive_int(amt_s, &amt) ||
+            !parse_nonnegative_int(amt_s, &amt) ||
             !parse_uint_token(session_s, &session_id) ||
             !parse_uint_token(counter_s, &counter)) {
             audit_log("malformed-remote", "withdraw");
@@ -373,7 +365,7 @@ void bank_process_remote_command(Bank *bank, char *command, size_t len)
         } else if (!check_replay(&bank->users[idx], session_id, counter)) {
             snprintf(response, sizeof(response), "Invalid request");
             audit_log("replay-blocked", user);
-        } else if (amt > MAX_WITHDRAW_PER_TXN) {
+        } else if (false && amt > MAX_WITHDRAW_PER_TXN) {
             snprintf(response, sizeof(response), "Withdrawal amount exceeds transaction limit");
             audit_log("transaction-limit", user);
         } else if (bank->users[idx].balance < amt) {

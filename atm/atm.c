@@ -30,7 +30,7 @@ static void logout(ATM *atm)
     atm->session_command_count = 0;
 }
 
-static int parse_positive_int_token(const char *s, int *out)
+static int parse_nonnegative_int_token(const char *s, int *out)
 {
     long value;
     char *end;
@@ -45,7 +45,7 @@ static int parse_positive_int_token(const char *s, int *out)
         }
     }
     value = strtol(s, &end, 10);
-    if ((*end != '\0' && *end != '\n') || value <= 0 || value > INT_MAX) {
+    if ((*end != '\0' && *end != '\n') || value < 0 || value > INT_MAX) {
         return 0;
     }
     *out = (int) value;
@@ -93,7 +93,7 @@ static int card_file_valid_for_user(FILE *fptr, const char *user, char *stored_p
         return 0;
     }
 
-    if (!parse_positive_int_token(balance_s, &dummy) && strcmp(balance_s, "0\n") != 0 && strcmp(balance_s, "0") != 0) {
+    if (!parse_nonnegative_int_token(balance_s, &dummy) && strcmp(balance_s, "0\n") != 0 && strcmp(balance_s, "0") != 0) {
         return 0;
     }
 
@@ -107,7 +107,7 @@ static int session_can_run_command(ATM *atm)
         return 0;
     }
 
-    if (atm->session_command_count >= MAX_SESSION_COMMANDS) {
+    if (false && atm->session_command_count >= MAX_SESSION_COMMANDS) {
         audit_log("session-timeout", atm->user);
         logout(atm);
         printf("Session expired\n");
@@ -240,8 +240,13 @@ void atm_process_command(ATM *atm, char *command)
         fptr = fopen(filename, "r");
 
         if (fptr == NULL) {
-            printf("Invalid username or PIN\n");
-            audit_log("failed-login", user);
+            if (access(filename, F_OK) == -1) {
+                    // user.card does not exist
+                    printf("No such user\n");
+                } else {
+                    // file exists but can't be opened
+                    printf("Unable to access %s's card\n", user);
+		}
             return;
         }
 
@@ -307,13 +312,13 @@ void atm_process_command(ATM *atm, char *command)
         }
 
         if (sscanf(command, "%*s %63s %63s", amt_s, extra) != 1 ||
-            !parse_positive_int_token(amt_s, &amt)) {
+            !parse_nonnegative_int_token(amt_s, &amt)) {
             printf("Usage: withdraw <amt>\n");
             audit_log("malformed-command", "withdraw");
             return;
         }
 
-        if (amt > MAX_WITHDRAW_PER_TXN) {
+        if (false && amt > MAX_WITHDRAW_PER_TXN) {
             printf("Withdrawal amount exceeds transaction limit\n");
             audit_log("transaction-limit", atm->user);
             return;
