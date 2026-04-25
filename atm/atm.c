@@ -275,11 +275,18 @@ void atm_process_command(ATM *atm, char *command)
 
             return;
         } else {
-	    char msg[512];
+	    char msg[600];
+	    char body[512];
 	    char reply[1024];
+	    char reply_body[1024];
 	    int n;
 
-	    snprintf(msg, sizeof(msg), "pincheck %s %s", user, pin);
+	    snprintf(body, sizeof(body), "pincheck %s %s", user, pin);
+
+	    if (!auth_make_packet(atm->auth_key, body, msg, sizeof(msg))) {
+                printf("Invalid request\n");
+                return;
+            }
 
 	    atm_send(atm, msg, strlen(msg));
 
@@ -288,6 +295,12 @@ void atm_process_command(ATM *atm, char *command)
 	    if (n <= 0) {
 	        return;
 	    }
+
+	    if (!auth_check_packet(atm->auth_key, reply, reply_body, sizeof(reply_body))) {
+                printf("Invalid response\n");
+                audit_log("bad-bank-mac", atm->user);
+                return;
+            }
 
 	    if (strcmp("1", reply) != 0) {
 		fclose(fptr);
@@ -366,7 +379,6 @@ void atm_process_command(ATM *atm, char *command)
 
         atm_send(atm, msg, strlen(msg));
 
-        atm_send(atm, msg, strlen(msg));
 
         n = atm_recv(atm, reply, sizeof(reply) - 1);
 

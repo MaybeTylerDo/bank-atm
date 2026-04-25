@@ -410,7 +410,7 @@ void bank_process_remote_command(Bank *bank, char *command, size_t len)
 	} else {
 	    snprintf(response, sizeof(response), "0");
 	}
-	bank_send(bank, response, strlen(response));
+	bank_send_auth(bank, response);
 	return;
     }
 
