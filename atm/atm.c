@@ -9,7 +9,7 @@
 
 #define MAX_WITHDRAW_PER_TXN 500
 #define MAX_SESSION_COMMANDS 5
-#define MAX_PIN_ATTEMPTS 3
+#define MAX_PIN_ATTEMPTS 5
 #define LOCKOUT_SECONDS 300
 static unsigned char loaded_auth_key[AUTH_KEY_LEN];
 
@@ -302,7 +302,7 @@ void atm_process_command(ATM *atm, char *command)
                 return;
             }
 
-	    if (strcmp("1", reply) != 0) {
+	    if (strcmp("1", reply_body) != 0) {
 		fclose(fptr);
 		
 		atm->failed_pin_attempts++;
