@@ -9,9 +9,15 @@ if [[ "$#" != 1 ]]; then
 elif [[ -f $var1 || -f $var2 ]]; then
     echo "Error: one of the files already exists"
     exit 63
-else 
-    touch "$var1"
-    touch "$var2"
+else
+    key=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+    if [[ ${#key} != 64 ]]; then
+        echo "Error creating initialization files"
+        exit 64
+    fi
+    printf "%s\n" "$key" > "$var1"
+    printf "%s\n" "$key" > "$var2"
+    chmod 600 "$var1" "$var2"
     echo "Successfully initialized bank state"
     exit 0
 fi

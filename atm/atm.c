@@ -5,11 +5,13 @@
 #include <unistd.h>
 #include <ctype.h>
 #include <limits.h> // vetri
+#include "auth.h"
 
 #define MAX_WITHDRAW_PER_TXN 500
 #define MAX_SESSION_COMMANDS 5
 #define MAX_PIN_ATTEMPTS 3
 #define LOCKOUT_SECONDS 300
+static unsigned char loaded_auth_key[AUTH_KEY_LEN];
 
 static void audit_log(const char *event, const char *detail)
 {
@@ -152,6 +154,7 @@ ATM* atm_create()
     atm->session_command_count = 0;
     atm->failed_pin_attempts = 0;
     atm->lockout_until = 0;
+    memcpy(atm->auth_key, loaded_auth_key, AUTH_KEY_LEN);
     srand((unsigned int) time(NULL) ^ (unsigned int) getpid());
 
     return atm;
@@ -190,12 +193,7 @@ void atm_print_prompt(ATM *atm)
 
 int atm_load_init_file(const char *path)
 {
-    FILE *fp = fopen(path, "r");
-    if (fp == NULL) {
-        return 0;
-    }
-    fclose(fp);
-    return 1;
+    return auth_load_key(path, loaded_auth_key);
 }
 
 void atm_process_command(ATM *atm, char *command)
@@ -303,8 +301,10 @@ void atm_process_command(ATM *atm, char *command)
         char amt_s[64];
         char extra[64];
         int amt;
-        char msg[512];
+        char body[512];
+        char msg[600];
         char reply[1024];
+        char reply_body[1024];
         int n;
 
         if (!session_can_run_command(atm)) {
@@ -326,8 +326,15 @@ void atm_process_command(ATM *atm, char *command)
 
         atm->command_counter++;
 
-        snprintf(msg, sizeof(msg), "withdraw %s %d %u %u",
+        snprintf(body, sizeof(body), "withdraw %s %d %u %u",
                 atm->user, amt, atm->session_id, atm->command_counter);
+
+        if (!auth_make_packet(atm->auth_key, body, msg, sizeof(msg))) {
+            printf("Invalid request\n");
+            return;
+        }
+
+        atm_send(atm, msg, strlen(msg));
 
         atm_send(atm, msg, strlen(msg));
 
@@ -338,15 +345,24 @@ void atm_process_command(ATM *atm, char *command)
         }
 
         reply[n] = '\0';
-        printf("%s\n", reply);
+
+        if (!auth_check_packet(atm->auth_key, reply, reply_body, sizeof(reply_body))) {
+            printf("Invalid response\n");
+            audit_log("bad-bank-mac", atm->user);
+            return;
+        }
+
+        printf("%s\n", reply_body);
 
         atm->session_command_count++;
         audit_log("withdraw", atm->user);
     }
     else if (strcmp(cmd, "balance") == 0) {
         char extra[64];
-        char msg[512];
+        char body[512];
+        char msg[600];
         char reply[1024];
+        char reply_body[1024];
         int n;
 
         if (!session_can_run_command(atm)) {
@@ -361,8 +377,13 @@ void atm_process_command(ATM *atm, char *command)
 
         atm->command_counter++;
 
-        snprintf(msg, sizeof(msg), "balance %s %u %u",
+        snprintf(body, sizeof(body), "balance %s %u %u",
                 atm->user, atm->session_id, atm->command_counter);
+
+        if (!auth_make_packet(atm->auth_key, body, msg, sizeof(msg))) {
+            printf("Invalid request\n");
+            return;
+        }
 
         atm_send(atm, msg, strlen(msg));
 
@@ -373,7 +394,14 @@ void atm_process_command(ATM *atm, char *command)
         }
 
         reply[n] = '\0';
-        printf("%s\n", reply);
+
+        if (!auth_check_packet(atm->auth_key, reply, reply_body, sizeof(reply_body))) {
+            printf("Invalid response\n");
+            audit_log("bad-bank-mac", atm->user);
+            return;
+        }
+
+        printf("%s\n", reply_body);
 
         atm->session_command_count++;
         audit_log("balance", atm->user);

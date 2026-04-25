@@ -17,6 +17,7 @@
 #include <netinet/in.h>
 #include <stdio.h>
 #include <time.h> // Added by Vetri
+#include "auth.h"
 #include <stdbool.h> // Tyler added this
 
 typedef struct _ATM
@@ -37,6 +38,7 @@ typedef struct _ATM
     int session_command_count;
     int failed_pin_attempts;
     time_t lockout_until;
+    unsigned char auth_key[AUTH_KEY_LEN];
 } ATM;
 
 ATM* atm_create();

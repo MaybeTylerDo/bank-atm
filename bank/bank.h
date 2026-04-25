@@ -20,6 +20,7 @@
 #include <netinet/in.h>
 #include <stdio.h>
 #include <stdbool.h>
+#include "auth.h"
 
 #define BANK_MAX_USERS 1000
 
@@ -44,6 +45,7 @@ typedef struct _Bank
     // TODO add more, as needed
     BankUser users[BANK_MAX_USERS];
     int user_count;
+    unsigned char auth_key[AUTH_KEY_LEN];
 } Bank;
 
 Bank* bank_create();

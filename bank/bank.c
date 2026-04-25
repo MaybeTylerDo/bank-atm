@@ -7,6 +7,7 @@
 #include <ctype.h>
 
 #define MAX_WITHDRAW_PER_TXN 500
+static unsigned char loaded_auth_key[AUTH_KEY_LEN];
 
 static void audit_log(const char *event, const char *detail)
 {
@@ -16,6 +17,15 @@ static void audit_log(const char *event, const char *detail)
     }
     fprintf(fp, "[BANK] %s: %s\n", event, detail);
     fclose(fp);
+}
+
+static void bank_send_auth(Bank *bank, const char *body)
+{
+    char packet[512];
+
+    if (auth_make_packet(bank->auth_key, body, packet, sizeof(packet))) {
+        bank_send(bank, packet, strlen(packet));
+    }
 }
 
 static int is_valid_username(const char *user)
@@ -156,6 +166,7 @@ Bank* bank_create()
     // TODO set up more, as needed
     bank->user_count = 0;
     memset(bank->users, 0, sizeof(bank->users));
+    memcpy(bank->auth_key, loaded_auth_key, AUTH_KEY_LEN);
 
     return bank;
 }
@@ -184,12 +195,7 @@ ssize_t bank_recv(Bank *bank, char *data, size_t max_data_len)
 
 int bank_load_init_file(const char *path)
 {
-    FILE *fp = fopen(path, "r");
-    if (fp == NULL) {
-        return 0;
-    }
-    fclose(fp);
-    return 1;
+    return auth_load_key(path, loaded_auth_key);
 }
 
 void bank_process_local_command(Bank *bank, char *command, size_t len)
@@ -305,6 +311,7 @@ void bank_process_local_command(Bank *bank, char *command, size_t len)
 
 void bank_process_remote_command(Bank *bank, char *command, size_t len)
 {
+    char body[1000];
     char cmd[64], user[251], amt_s[64], session_s[64], counter_s[64], extra[64];
     char response[256];
     unsigned int session_id;
@@ -318,16 +325,24 @@ void bank_process_remote_command(Bank *bank, char *command, size_t len)
 
     command[len] = '\0';
 
-    if (sscanf(command, "%63s", cmd) != 1) {
+    if (!auth_check_packet(bank->auth_key, command, body, sizeof(body))) {
+        audit_log("bad-atm-mac", "remote-command");
+        bank_send_auth(bank, "Invalid request");
+        return;
+    }
+
+    if (sscanf(body, "%63s", cmd) != 1) {
+        bank_send_auth(bank, "Invalid request");
         return;
     }
 
     if (strcmp(cmd, "balance") == 0) {
-        if (sscanf(command, "%*s %250s %63s %63s %63s", user, session_s, counter_s, extra) != 3 ||
+        if (sscanf(body, "%*s %250s %63s %63s %63s", user, session_s, counter_s, extra) != 3 ||
             !is_valid_username(user) ||
             !parse_uint_token(session_s, &session_id) ||
             !parse_uint_token(counter_s, &counter)) {
             audit_log("malformed-remote", "balance");
+            bank_send_auth(bank, "Invalid request");
             return;
         }
 
@@ -343,17 +358,18 @@ void bank_process_remote_command(Bank *bank, char *command, size_t len)
             snprintf(response, sizeof(response), "$%d", bank->users[idx].balance);
         }
 
-        bank_send(bank, response, strlen(response));
+        bank_send_auth(bank, response);
         return;
     }
 
     if (strcmp(cmd, "withdraw") == 0) {
-        if (sscanf(command, "%*s %250s %63s %63s %63s %63s", user, amt_s, session_s, counter_s, extra) != 4 ||
+        if (sscanf(body, "%*s %250s %63s %63s %63s %63s", user, amt_s, session_s, counter_s, extra) != 4 ||
             !is_valid_username(user) ||
             !parse_nonnegative_int(amt_s, &amt) ||
             !parse_uint_token(session_s, &session_id) ||
             !parse_uint_token(counter_s, &counter)) {
             audit_log("malformed-remote", "withdraw");
+            bank_send_auth(bank, "Invalid request");
             return;
         }
 
@@ -377,11 +393,12 @@ void bank_process_remote_command(Bank *bank, char *command, size_t len)
             audit_log("withdraw", user);
         }
 
-        bank_send(bank, response, strlen(response));
+        bank_send_auth(bank, response);
         return;
     }
 
     audit_log("invalid-remote-command", cmd);
+    bank_send_auth(bank, "Invalid request");
 }
 
 	/*
