@@ -399,7 +399,7 @@ void bank_process_remote_command(Bank *bank, char *command, size_t len)
 
     if (strcmp(cmd, "pincheck") == 0) {
 	char pin[6];
-        if (sscanf(command, "%*s %250s %6s %63s", user, pin, extra) != 2) {
+        if (sscanf(body, "%*s %250s %6s %63s", user, pin, extra) != 2) {
 	    /* To get to this point, the atm has to already have validated the input, as it is not user generated, so this part shouldn't be necessary */
 	    printf("Something has gone very wrong");
 	    return;
